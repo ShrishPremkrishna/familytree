@@ -77,6 +77,7 @@ export async function importGedcom(buffer: ArrayBuffer, treeName: string): Promi
       birthPlace,
       deathDate,
       deathPlace,
+      isUnknown: !firstName && !lastName,
     });
   }
 

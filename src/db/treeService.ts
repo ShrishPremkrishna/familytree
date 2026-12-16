@@ -68,6 +68,27 @@ export const treeService = {
       }))
       // Remove empty families (no partners, no children)
       .filter((f) => f.partner1Id || f.partner2Id || f.childIds.length > 0);
+
+    // Auto-cleanup: if a childless family now has only ghost (isUnknown) partners,
+    // it was created as a placeholder and has no reason to exist. Remove the family
+    // and its ghost members so they don't linger as invisible connectors/cards.
+    const ghostsToDelete = new Set<string>();
+    tree.families = tree.families.filter((f) => {
+      if (f.childIds.length > 0) return true; // still has children — keep
+      const p1 = f.partner1Id ? tree.persons.find((p) => p.id === f.partner1Id) : null;
+      const p2 = f.partner2Id ? tree.persons.find((p) => p.id === f.partner2Id) : null;
+      const allGhost = (!p1 || p1.isUnknown) && (!p2 || p2.isUnknown);
+      if (allGhost) {
+        if (p1?.isUnknown) ghostsToDelete.add(p1.id);
+        if (p2?.isUnknown) ghostsToDelete.add(p2.id);
+        return false; // remove this family
+      }
+      return true;
+    });
+    if (ghostsToDelete.size > 0) {
+      tree.persons = tree.persons.filter((p) => !ghostsToDelete.has(p.id));
+    }
+
     tree.updatedAt = Date.now();
     await db.trees.put(tree);
   },
@@ -75,6 +96,15 @@ export const treeService = {
   async addFamily(treeId: string, data: Omit<Family, 'id' | 'treeId'>): Promise<Family> {
     const tree = await db.trees.get(treeId);
     if (!tree) throw new Error('Tree not found');
+    if (data.partner1Id && data.partner2Id && data.partner1Id === data.partner2Id) {
+      throw new Error('Family partners must be different people');
+    }
+    if (data.partner1Id && !tree.persons.some((p) => p.id === data.partner1Id)) {
+      throw new Error('Partner1 not found');
+    }
+    if (data.partner2Id && !tree.persons.some((p) => p.id === data.partner2Id)) {
+      throw new Error('Partner2 not found');
+    }
     const family: Family = { ...data, id: uuidv4(), treeId };
     tree.families.push(family);
     tree.updatedAt = Date.now();

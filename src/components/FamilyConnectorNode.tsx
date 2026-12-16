@@ -1,14 +1,16 @@
 import { Handle, Position } from '@xyflow/react';
-import type { Node, NodeProps } from '@xyflow/react';
+import type { Node } from '@xyflow/react';
 import type { Family } from '../types';
 
 export type FamilyConnectorNodeType = Node<{ family: Family }, 'familyConnectorNode'>;
 
-export function FamilyConnectorNode(_props: NodeProps<FamilyConnectorNodeType>) {
+export function FamilyConnectorNode() {
+  // Invisible anchor node — keeps the Dagre layout footprint so edges route correctly,
+  // but renders nothing visible. Lines converge here from both parents and diverge to children.
   return (
-    <div className="w-5 h-5 rounded-full bg-gray-300 border-2 border-gray-400">
-      <Handle type="target" position={Position.Top} className="!bg-gray-400" />
-      <Handle type="source" position={Position.Bottom} className="!bg-gray-400" />
+    <div style={{ width: 20, height: 20, pointerEvents: 'none' }}>
+      <Handle type="target" id="top"    position={Position.Top}    isConnectable={false} style={{ opacity: 0, pointerEvents: 'none' }} />
+      <Handle type="source" id="bottom" position={Position.Bottom} isConnectable={false} style={{ opacity: 0, pointerEvents: 'none' }} />
     </div>
   );
 }

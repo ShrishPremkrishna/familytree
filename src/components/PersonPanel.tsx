@@ -39,7 +39,7 @@ export function PersonPanel({ person, tree, onClose, onTreeChange }: PersonPanel
       notes: person.notes ?? '',
       photoUrl: person.photoUrl,
     });
-  }, [person.id]);
+  }, [person]);
 
   function set<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -50,6 +50,8 @@ export function PersonPanel({ person, tree, onClose, onTreeChange }: PersonPanel
     try {
       await treeService.updatePerson(tree.id, person.id, {
         ...form,
+        // Clear the ghost flag whenever the user explicitly saves — they're filling in real details
+        isUnknown: false,
         birthDate: form.birthDate || undefined,
         birthPlace: form.birthPlace || undefined,
         deathDate: form.deathDate || undefined,
@@ -69,14 +71,47 @@ export function PersonPanel({ person, tree, onClose, onTreeChange }: PersonPanel
     onTreeChange();
   }
 
-  function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
+  async function resizeImage(file: File): Promise<string> {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = dataUrl;
+    });
+
+    const maxDim = 512;
+    let targetW = img.width;
+    let targetH = img.height;
+    if (img.width > maxDim || img.height > maxDim) {
+      const scale = Math.min(maxDim / img.width, maxDim / img.height);
+      targetW = Math.round(img.width * scale);
+      targetH = Math.round(img.height * scale);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    const quality = type === 'image/jpeg' ? 0.85 : undefined;
+    return canvas.toDataURL(type, quality);
+  }
+
+  async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      set('photoUrl', ev.target?.result as string);
-    };
-    reader.readAsDataURL(file);
+    const resized = await resizeImage(file);
+    set('photoUrl', resized);
   }
 
   async function handleAddPartner() {

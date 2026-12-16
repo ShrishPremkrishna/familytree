@@ -10,6 +10,7 @@ export interface Person {
   gender?: 'M' | 'F' | 'U';
   photoUrl?: string; // base64 DataURL
   notes?: string;
+  isUnknown?: boolean;
 }
 
 export interface Family {
